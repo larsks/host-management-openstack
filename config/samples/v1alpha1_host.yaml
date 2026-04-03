@@ -1,0 +1,16 @@
+apiVersion: osac.openshift.io/v1alpha1
+kind: Host
+metadata:
+  name: host-sample
+  namespace: osac-namespace
+spec:
+  hostClass: fc830
+  externalID: 519d6b37-13a9-444c-9a2a-bcac8a33dc44
+  externalName: MOC-R4PAC08U23-S3
+  hostManagementClass: openstack
+  networkClass: openstack
+  templateID: default_template
+  online: false
+  networkInterfaces:
+    - macAddress: aa:bb:cc:dd:ee:f1
+      network: private-vlan-network

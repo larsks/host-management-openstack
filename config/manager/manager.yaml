@@ -66,6 +66,21 @@ spec:
         image: controller:latest
         name: manager
         ports: []
+        env:
+        - name: IRONIC_URL
+          valueFrom:
+            secretKeyRef:
+              name: ironic-credentials
+              key: url
+              optional: true
+        - name: OSAC_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ironic-credentials
+              key: token
+              optional: true
+        - name: IRONIC_INSECURE
+          value: "false"
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
