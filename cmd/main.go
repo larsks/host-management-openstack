@@ -204,23 +204,11 @@ func main() {
 
 	// Ironic client for bare metal power management
 	var ironicClient *ironic.Client
-	if ironicURLStr := os.Getenv("IRONIC_URL"); ironicURLStr != "" {
-		authToken := os.Getenv("OSAC_AUTH_TOKEN")
-		if authToken == "" {
-			setupLog.Error(nil, "OSAC_AUTH_TOKEN required when IRONIC_URL is set")
-			os.Exit(1)
-		}
-		ironicOpts := ironic.ClientOptions{InsecureSkipVerify: os.Getenv("IRONIC_INSECURE") == "true"}
-		var ironicErr error
-		ironicClient, ironicErr = ironic.NewClientWithToken(ironicURLStr, authToken, ironicOpts)
-		if ironicErr != nil {
-			setupLog.Error(ironicErr, "failed to create Ironic client")
-			os.Exit(1)
-		}
-		setupLog.Info("Ironic client configured", "url", ironicURLStr)
-	} else {
-		setupLog.Info("IRONIC_URL not set")
+	if ironicClient, err = ironic.NewClient(); err != nil {
+		setupLog.Error(err, "failed to create Ironic client")
+		os.Exit(1)
 	}
+	setupLog.Info("Connect to ironic", "endpoint", ironicClient.GetEndpoint())
 
 	if err := (&controller.HostReconciler{
 		Client:       mgr.GetClient(),

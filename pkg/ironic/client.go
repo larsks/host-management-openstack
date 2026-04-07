@@ -18,113 +18,42 @@ package ironic
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
-	"net/http"
-	"strings"
-	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
-	"github.com/gophercloud/gophercloud/v2/openstack/baremetal/noauth"
 	"github.com/gophercloud/gophercloud/v2/openstack/baremetal/v1/nodes"
+	"github.com/gophercloud/utils/v2/openstack/clientconfig"
 )
 
-// microversion is the Ironic API version required for power management flows.
-const microversion = "1.69"
-
 // Client talks to Ironic over REST via gophercloud.
-type Client struct {
-	serviceClient *gophercloud.ServiceClient
-}
-
-// ClientOptions configures the Ironic client.
-type ClientOptions struct {
-	InsecureSkipVerify bool
-	HTTPClient         *http.Client
-}
-
-type tokenRoundTripper struct {
-	rt    http.RoundTripper
-	token string
-}
-
-func (t *tokenRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
-	req = req.Clone(req.Context())
-	req.Header.Set("X-Auth-Token", t.token)
-	return t.rt.RoundTrip(req)
-}
-
-// ensureV1Suffix returns base URL with trailing /v1 for gophercloud noauth.
-func ensureV1Suffix(endpoint string) string {
-	endpoint = strings.TrimSuffix(endpoint, "/")
-	if strings.HasSuffix(endpoint, "/v1") {
-		return endpoint
+type (
+	Client struct {
+		serviceClient *gophercloud.ServiceClient
 	}
-	return endpoint + "/v1"
-}
+
+	TargetPowerState struct {
+		powerstate nodes.TargetPowerState
+	}
+)
+
+var (
+	PowerOn       = TargetPowerState{nodes.PowerOn}
+	PowerOff      = TargetPowerState{nodes.PowerOff}
+	Rebooting     = TargetPowerState{nodes.Rebooting}
+	SoftPowerOff  = TargetPowerState{nodes.SoftPowerOff}
+	SoftRebooting = TargetPowerState{nodes.SoftRebooting}
+)
 
 // NewClient creates an Ironic client with no-auth (typical for in-cluster Ironic with no Keystone).
-func NewClient(ironicEndpoint string, opts ClientOptions) (*Client, error) {
-	return newClient(ensureV1Suffix(ironicEndpoint), "", opts)
-}
-
-// NewClientWithToken creates an Ironic client that sends X-Auth-Token on every request.
-func NewClientWithToken(ironicEndpoint, authToken string, opts ClientOptions) (*Client, error) {
-	return newClient(ensureV1Suffix(ironicEndpoint), authToken, opts)
-}
-
-func newClient(ironicEndpoint, authToken string, opts ClientOptions) (*Client, error) {
-	client, err := noauth.NewBareMetalNoAuth(noauth.EndpointOpts{
-		IronicEndpoint: ironicEndpoint,
-	})
+func NewClient() (*Client, error) {
+	client, err := clientconfig.NewServiceClient(context.TODO(), "baremetal", nil)
 	if err != nil {
-		return nil, fmt.Errorf("create ironic client: %w", err)
+		return nil, fmt.Errorf("failed to create baremetal client: %w", err)
 	}
 
-	client.Microversion = microversion
-
-	baseTransport := http.DefaultTransport
-	if opts.InsecureSkipVerify {
-		if t, ok := baseTransport.(*http.Transport); ok {
-			clone := t.Clone()
-			clone.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec
-			baseTransport = clone
-		} else {
-			baseTransport = &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec
-			}
-		}
-	}
-
-	transport := baseTransport
-	if authToken != "" {
-		transport = &tokenRoundTripper{rt: baseTransport, token: authToken}
-	}
-
-	if opts.HTTPClient != nil {
-		client.HTTPClient = *opts.HTTPClient
-		rt := opts.HTTPClient.Transport
-		if rt == nil {
-			rt = baseTransport
-		} else if opts.InsecureSkipVerify {
-			if t, ok := rt.(*http.Transport); ok {
-				clone := t.Clone()
-				clone.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec
-				rt = clone
-			}
-		}
-		if authToken != "" {
-			rt = &tokenRoundTripper{rt: rt, token: authToken}
-		}
-		client.HTTPClient.Transport = rt
-	} else {
-		client.HTTPClient = http.Client{
-			Transport: transport,
-			Timeout:   60 * time.Second,
-		}
-	}
-
-	return &Client{serviceClient: client}, nil
+	return &Client{
+		serviceClient: client,
+	}, nil
 }
 
 // GetNode fetches a node by UUID or name from Ironic.
@@ -136,27 +65,15 @@ func (c *Client) GetNode(ctx context.Context, nodeID string) (*nodes.Node, error
 	return node, nil
 }
 
-// SetPowerState requests power on or off for the node via Ironic.
-// target accepts "on"/"off" or Ironic values "power on"/"power off".
-func (c *Client) SetPowerState(ctx context.Context, nodeID, target string) error {
-	t := normalizePowerTarget(target)
-	if t == "" {
-		return fmt.Errorf("invalid power target %q: use on, off, power on, or power off", target)
-	}
-	res := nodes.ChangePowerState(ctx, c.serviceClient, nodeID, nodes.PowerStateOpts{Target: t})
-	if err := res.ExtractErr(); err != nil {
-		return fmt.Errorf("set power state on node %s: %w", nodeID, err)
-	}
-	return nil
+func (c *Client) GetEndpoint() string {
+	return c.serviceClient.Endpoint
 }
 
-func normalizePowerTarget(s string) nodes.TargetPowerState {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "on", "power on":
-		return nodes.PowerOn
-	case "off", "power off":
-		return nodes.PowerOff
-	default:
-		return ""
+// SetPowerState requests power on or off for the node via Ironic.
+func (c *Client) SetPowerState(ctx context.Context, nodeID string, target TargetPowerState) error {
+	res := nodes.ChangePowerState(ctx, c.serviceClient, nodeID, nodes.PowerStateOpts{Target: target.powerstate})
+	if err := res.ExtractErr(); err != nil {
+		return fmt.Errorf("failed to set power state on node %s: %w", nodeID, err)
 	}
+	return nil
 }

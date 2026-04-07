@@ -107,7 +107,7 @@ func (r *HostReconciler) reconcilePower(ctx context.Context, host *osacopenshift
 
 	if host.Spec.Online && !currentlyOn {
 		log.Info("Powering on node", "nodeID", host.Spec.ExternalID)
-		if err := r.IronicClient.SetPowerState(ctx, host.Spec.ExternalID, "on"); err != nil {
+		if err := r.IronicClient.SetPowerState(ctx, host.Spec.ExternalID, ironic.PowerOn); err != nil {
 			log.Error(err, "failed to power on node", "nodeID", host.Spec.ExternalID)
 		}
 		return
@@ -115,7 +115,7 @@ func (r *HostReconciler) reconcilePower(ctx context.Context, host *osacopenshift
 
 	if !host.Spec.Online && currentlyOn {
 		log.Info("Powering off node", "nodeID", host.Spec.ExternalID)
-		if err := r.IronicClient.SetPowerState(ctx, host.Spec.ExternalID, "off"); err != nil {
+		if err := r.IronicClient.SetPowerState(ctx, host.Spec.ExternalID, ironic.PowerOff); err != nil {
 			log.Error(err, "failed to power off node", "nodeID", host.Spec.ExternalID)
 		}
 		return
