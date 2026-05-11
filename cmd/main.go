@@ -43,6 +43,8 @@ import (
 	// +kubebuilder:scaffold:imports
 )
 
+const envHostLeaseNamespace = "HOSTLEASE_NAMESPACE"
+
 var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
@@ -215,6 +217,7 @@ func main() {
 		mgr.GetClient(),
 		mgr.GetScheme(),
 		ironicClient,
+		os.Getenv(envHostLeaseNamespace),
 		0, // Use DefaultRecheckInterval
 	)
 	if err := hostLeaseReconciler.SetupWithManager(mgr); err != nil {

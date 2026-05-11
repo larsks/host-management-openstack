@@ -22,6 +22,8 @@ const (
 	hostClass          = "openstack"
 	hostLeaseFinalizer = "osac.openshift.io/host-management"
 
+	defaultHostLeaseNamespace = "osac-hostleases"
+
 	// DefaultRecheckInterval is the default interval for polling Ironic power state.
 	DefaultRecheckInterval = 60 * time.Second
 )
