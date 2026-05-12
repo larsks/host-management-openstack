@@ -104,12 +104,12 @@ var _ = Describe("HostLeaseReconciler", func() {
 
 	Describe("NewHostLeaseReconciler", func() {
 		It("should use the provided recheck interval when positive", func() {
-			r := NewHostLeaseReconciler(nil, testScheme, mockIronic, "test-ns", 30*time.Second)
+			r := NewHostLeaseReconciler(nil, testScheme, mockIronic, 30*time.Second)
 			Expect(r.RecheckInterval).To(Equal(30 * time.Second))
 		})
 
 		It("should use the default recheck interval when zero", func() {
-			r := NewHostLeaseReconciler(nil, testScheme, mockIronic, "test-ns", 0)
+			r := NewHostLeaseReconciler(nil, testScheme, mockIronic, 0)
 			Expect(r.RecheckInterval).To(Equal(DefaultRecheckInterval))
 		})
 	})
